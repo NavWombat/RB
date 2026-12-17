@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ILUVU // POWER STACK — CRT Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js" crossorigin></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #08090d;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .font-mv {
+      font-family: 'Montserrat', sans-serif;
+      letter-spacing: 0.22em;
+    }
+    .font-stack {
+      font-family: 'Montserrat', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    @keyframes counterPop {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.26); }
+      100% { transform: scale(1); }
+    }
+    @keyframes haloExpand {
+      0% {
+        transform: translate(-50%, -50%) scale(0.75);
+        opacity: 0.85;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(2.05);
+        opacity: 0;
+      }
+    }
+    @keyframes crtFlicker {
+      0%, 100% { opacity: 0.985; }
+      50% { opacity: 1; }
+    }
+    .animate-counter-pop {
+      animation: counterPop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .animate-halo-expand {
+      animation: haloExpand 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* CRT Bezel & Phosphor Halation Styling on DOM Overlays */
+    .crt-active {
+      background: #072926;
+      box-shadow:
+        inset 0 0 28px rgba(0, 0, 0, 0.65),
+        inset 0 0 18px rgba(52, 211, 153, 0.35),
+        0 0 28px rgba(34, 229, 189, 0.25);
+    }
+    .crt-active .crt-phosphor-text {
+      text-shadow:
+        -1.5px 0 1.5px rgba(255, 55, 95, 0.8),
+        1.5px 0 1.5px rgba(56, 225, 255, 0.8),
+        0 0 10px rgba(255, 255, 255, 1.0),
+        0 0 24px rgba(255, 255, 255, 0.85),
+        0 0 42px rgba(110, 231, 183, 0.78),
+        0 0 60px rgba(56, 189, 248, 0.55) !important;
+      animation: crtFlicker 0.11s infinite;
+    }
+    /* Fine DOM scanline & glass reflection layer over HTML HUD text */
+    .crt-glass-overlay {
+      background:
+        radial-gradient(circle at 50% 45%, rgba(255,255,255,0.08) 0%, rgba(0,0,0,0.08) 76%, rgba(0,0,0,0.42) 100%),
+        repeating-linear-gradient(
+          to bottom,
+          rgba(0, 0, 0, 0) 0px,
+          rgba(0, 0, 0, 0) 2px,
+          rgba(0, 0, 0, 0.16) 3px,
+          rgba(0, 0, 0, 0.16) 4px
+        );
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+  <!-- Standalone 1:1 Mobile-Ready POWER STACK Component Card -->
+  <div class="w-full max-w-[440px] bg-[#13161f] border border-emerald-500/40 rounded-2xl p-4 flex flex-col gap-3 shadow-2xl">
+    <!-- Top Header & Controls -->
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#34d399] animate-pulse"></span>
+        <div>
+          <span class="text-[10px] font-mono uppercase tracking-widest text-[#34d399] font-bold block leading-none">
+            ILUVU // #03 POWER STACK
+          </span>
+          <span class="text-[11px] text-zinc-400 font-medium">I · LOVE · U CRT Monitor</span>
+        </div>
+      </div>
+
+      <!-- CRT / Pause / Replay / Reset Controls -->
+      <div class="flex items-center gap-1.5 text-[10px] font-mono">
+        <button
+          id="ps-crt-btn"
+          type="button"
+          title="Toggle CRT Monitor Shader"
+          class="px-2 py-1 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-bold cursor-pointer transition-colors"
+        >
+          CRT
+        </button>
+        <button
+          id="ps-pause-btn"
+          type="button"
+          title="Pause / Resume"
+          class="px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 font-bold cursor-pointer transition-colors"
+        >
+          &#10074;&#10074;
+        </button>
+        <button
+          id="ps-replay-btn"
+          type="button"
+          title="Replay I · LOVE · U Intro"
+          class="px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 font-bold cursor-pointer transition-colors"
+        >
+          &#8634;
+        </button>
+        <button
+          id="ps-reset-btn"
+          type="button"
+          title="Reset Game"
+          class="px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-rose-300 border border-zinc-700 font-bold cursor-pointer transition-colors"
+        >
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- 1:1 Interactive WebGL Viewport (Recessed CRT Bezel Frame) -->
+    <div
+      id="powerstack-live-mount"
+      class="crt-active w-full aspect-square rounded-[22px] overflow-hidden border-2 border-zinc-800 relative cursor-pointer select-none shadow-inner"
+    >
+      <!-- Top-Center Interaction Hint -->
+      <div class="crt-phosphor-text pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 text-[9px] font-mono uppercase tracking-wider text-white/90 bg-black/50 px-2.5 py-0.5 rounded whitespace-nowrap">
+        Tap / Space to Lock · Drag to Orbit
+      </div>
+
+      <!-- Symmetrical White Typography Centered Over Each Shape During Intro -->
+      <div
+        id="ps-iluvu-banner"
+        class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center font-mv font-extrabold uppercase text-white opacity-0 transition-opacity duration-200 select-none z-10"
+      >
+        <div
+          id="ps-word-i"
+          class="crt-phosphor-text absolute text-2xl sm:text-3xl tracking-[0.15em] opacity-0"
+          style="top: 35%; left: 50%; transform: translate(-50%, -50%);"
+        >
+          I
+        </div>
+        <div
+          id="ps-word-love"
+          class="crt-phosphor-text absolute flex flex-col items-center leading-none text-xl sm:text-2xl tracking-[0.06em] opacity-0"
+          style="top: 51%; left: 50%; transform: translate(-50%, -50%);"
+        >
+          <span class="translate-y-2">LO</span>
+          <span class="mt-0.5">VE</span>
+        </div>
+        <div
+          id="ps-word-u"
+          class="crt-phosphor-text absolute text-2xl sm:text-3xl tracking-[0.15em] opacity-0"
+          style="top: 72%; left: 50%; transform: translate(-50%, -50%);"
+        >
+          U
+        </div>
+      </div>
+
+      <!-- Bottom-Center Minimalist "Stack"-Style Counter & Perfect Hit Feedback -->
+      <div
+        id="ps-stack-hud"
+        class="pointer-events-none absolute bottom-3.5 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center justify-end transition-opacity duration-300 opacity-0"
+      >
+        <!-- Streak / Action Sub-Label Above Counter -->
+        <div
+          id="ps-streak-pill"
+          class="crt-phosphor-text mb-1 px-2.5 py-0.5 rounded-full text-[10px] font-stack font-bold uppercase tracking-[0.18em] text-white opacity-0 transition-all duration-200 whitespace-nowrap"
+          style="text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);"
+        >
+          PERFECT
+        </div>
+
+        <!-- Main Clean White Numeric Counter + Expanding Halo -->
+        <div class="relative flex items-center justify-center">
+          <span
+            id="ps-counter-halo"
+            class="pointer-events-none absolute left-1/2 top-1/2 w-12 h-12 rounded-full border-2 border-white/85 opacity-0"
+            style="transform: translate(-50%, -50%);"
+          ></span>
+          <span
+            id="ps-stack-count"
+            class="crt-phosphor-text font-stack font-semibold text-[42px] sm:text-[48px] leading-none tracking-tight text-white select-none"
+            style="text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);"
+          >
+            0
+          </span>
+        </div>
+      </div>
+
+      <!-- Curved CRT Glass Vignette & Scanline Overlay over DOM Elements -->
+      <div
+        id="ps-crt-glass"
+        class="crt-glass-overlay pointer-events-none absolute inset-0 z-15 rounded-[20px]"
+      ></div>
+
+      <!-- Paused State Overlay -->
+      <div
+        id="ps-paused-badge"
+        class="pointer-events-none hidden absolute inset-0 z-20 bg-zinc-950/55 backdrop-blur-[1px] flex items-center justify-center"
+      >
+        <span class="crt-phosphor-text px-3.5 py-1.5 rounded-full bg-zinc-950/90 border border-white/25 text-[10px] font-mono font-bold uppercase tracking-widest text-white shadow-lg">
+          PAUSED · DRAG TO ORBIT
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.onload = function initPowerStackComponent() {
+      const mount = document.getElementById('powerstack-live-mount');
+      if (!mount || typeof THREE === 'undefined') return;
+
+      const crtBtn = document.getElementById('ps-crt-btn');
+      const crtGlass = document.getElementById('ps-crt-glass');
+      const pauseBtn = document.getElementById('ps-pause-btn');
+      const replayBtn = document.getElementById('ps-replay-btn');
+      const resetBtn = document.getElementById('ps-reset-btn');
+      const pausedBadge = document.getElementById('ps-paused-badge');
+      const iluvuBanner = document.getElementById('ps-iluvu-banner');
+      const wordI = document.getElementById('ps-word-i');
+      const wordLove = document.getElementById('ps-word-love');
+      const wordU = document.getElementById('ps-word-u');
+
+      const stackHud = document.getElementById('ps-stack-hud');
+      const stackCountEl = document.getElementById('ps-stack-count');
+      const counterHaloEl = document.getElementById('ps-counter-halo');
+      const streakPillEl = document.getElementById('ps-streak-pill');
+
+      // Classify each (x, z) column of the 3x3 ILUVU Power-U footprint into its 3 unified sub-shapes
+      const classifyIluvuPart = (x, y, z) => {
+        if (x === 1 && z === 1) return 'blueI';
+        if (x === -1 || z === -1) return 'redHeart';
+        return 'greenU';
+      };
+
+      // Build unified 3.0u vertical extruded geometry for each sub-shape (eliminates row seams)
+      function buildUnifiedClusterGeometry(part) {
+        const columns = [];
+        for (let z = -1; z <= 1; z++) {
+          for (let x = -1; x <= 1; x++) {
+            if (classifyIluvuPart(x, 0, z) === part) columns.push([x, z]);
+          }
+        }
+        const positions = [];
+        const normals = [];
+        const groups = [[], [], [], [], [], []];
+        const faceDefs = [
+          { idx: 0, n: [1, 0, 0],  corners: [[0.5, -1.5, 0.5], [0.5, -1.5, -0.5], [0.5, 1.5, -0.5], [0.5, 1.5, 0.5]] },
+          { idx: 1, n: [-1, 0, 0], corners: [[-0.5, -1.5, -0.5], [-0.5, -1.5, 0.5], [-0.5, 1.5, 0.5], [-0.5, 1.5, -0.5]] },
+          { idx: 2, n: [0, 1, 0],  corners: [[-0.5, 1.5, 0.5], [0.5, 1.5, 0.5], [0.5, 1.5, -0.5], [-0.5, 1.5, -0.5]] },
+          { idx: 3, n: [0, -1, 0], corners: [[-0.5, -1.5, -0.5], [0.5, -1.5, -0.5], [0.5, -1.5, 0.5], [-0.5, -1.5, 0.5]] },
+          { idx: 4, n: [0, 0, 1],  corners: [[-0.5, -1.5, 0.5], [0.5, -1.5, 0.5], [0.5, 1.5, 0.5], [-0.5, 1.5, 0.5]] },
+          { idx: 5, n: [0, 0, -1], corners: [[0.5, -1.5, -0.5], [-0.5, -1.5, -0.5], [-0.5, 1.5, -0.5], [0.5, 1.5, -0.5]] }
+        ];
+        const colSet = new Set(columns.map(([cx, cz]) => `${cx},${cz}`));
+        let vertCount = 0;
+
+        columns.forEach(([cx, cz]) => {
+          faceDefs.forEach((f) => {
+            const nx = cx + f.n[0];
+            const nz = cz + f.n[2];
+            if (f.n[1] === 0 && colSet.has(`${nx},${nz}`)) return;
+            f.corners.forEach(([vx, vy, vz]) => {
+              positions.push(vx + cx, vy, vz + cz);
+              normals.push(f.n[0], f.n[1], f.n[2]);
+            });
+            groups[f.idx].push(vertCount, vertCount + 1, vertCount + 2, vertCount, vertCount + 2, vertCount + 3);
+            vertCount += 4;
+          });
+        });
+
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+        const indices = [];
+        groups.forEach((grpIndices, matIdx) => {
+          const start = indices.length;
+          indices.push(...grpIndices);
+          geom.addGroup(start, grpIndices.length, matIdx);
+        });
+        geom.setIndex(indices);
+        return geom;
+      }
+
+      // Procedural 512x512 gradient sky texture with circular floating motes
+      function makeSkyTexture(stops, motesColor) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 0, 512);
+        g.addColorStop(0.0, stops[0]);
+        g.addColorStop(0.55, stops[1]);
+        g.addColorStop(1.0, stops[2]);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = motesColor;
+        for (let i = 0; i < 48; i++) {
+          const rx = (((Math.sin(i * 78.233) * 43758.5453) % 1) + 1) % 1 * 512;
+          const ry = (((Math.sin(i * 19.19) * 19283.23) % 1) + 1) % 1 * 340;
+          const r = 1.6 + (i % 3) * 0.65;
+          ctx.beginPath();
+          ctx.arc(rx, ry, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      // Deep high-contrast broadcast CRT backdrop so RGB phosphors pop like the HBO reference
+      const crtSkyStops = ['#22e5bd', '#12b89a', '#097e74'];
+      const cleanSkyStops = ['#16b99a', '#0c8a7b', '#075e59'];
+
+      // Vivid CRT phosphor palettes (saturated orange-red, lime-gold, electric cyan-blue)
+      const palettes = {
+        redHeart: ['#ff3b30', '#b91c1c', '#ff8577', '#7f1d1d', '#ef4444', '#991b1b'],
+        greenU:   ['#a3e635', '#4d7c0f', '#d9f99d', '#365314', '#84cc16', '#3f6212'],
+        blueI:    ['#38bdf8', '#1d4ed8', '#bae6fd', '#1e3a8a', '#0284c7', '#1e40af']
+      };
+
+      const scene = new THREE.Scene();
+      const crtSkyTex = makeSkyTexture(crtSkyStops, 'rgba(125, 211, 252, 0.25)');
+      const cleanSkyTex = makeSkyTexture(cleanSkyStops, 'rgba(255, 255, 255, 0.48)');
+      const whiteSkyTex = makeSkyTexture(['#ffffff', '#ffffff', '#ffffff'], 'rgba(255,255,255,0)');
+      scene.background = whiteSkyTex;
+
+      const w = mount.clientWidth || 380;
+      const h = mount.clientHeight || 380;
+      const camera = new THREE.PerspectiveCamera(3.2, w / h, 0.1, 300);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.autoClear = false;
+      mount.appendChild(renderer.domElement);
+
+      // =========================================================================
+      // CRT POST-PROCESSING PIPELINE (Offscreen RenderTarget + Fullscreen Shader)
+      // =========================================================================
+      let crtEnabled = true;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const renderTarget = new THREE.WebGLRenderTarget(Math.round(w * dpr), Math.round(h * dpr), {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat
+      });
+
+      const crtUniforms = {
+        tDiffuse: { value: renderTarget.texture },
+        uResolution: { value: new THREE.Vector2(w * dpr, h * dpr) },
+        uTime: { value: 0 },
+        uCurvature: { value: 0.11 },
+        uScanlineIntensity: { value: 0.30 },
+        uApertureIntensity: { value: 0.34 },
+        uBloomStrength: { value: 1.35 },
+        uChromaOffset: { value: 0.0022 }
+      };
+
+      const crtMaterial = new THREE.ShaderMaterial({
+        uniforms: crtUniforms,
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position.xy, 0.0, 1.0);
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          uniform sampler2D tDiffuse;
+          uniform vec2 uResolution;
+          uniform float uTime;
+          uniform float uCurvature;
+          uniform float uScanlineIntensity;
+          uniform float uApertureIntensity;
+          uniform float uBloomStrength;
+          uniform float uChromaOffset;
+          varying vec2 vUv;
+
+          // Barrel distortion mimicking curved CRT glass
+          vec2 curveUV(vec2 uv) {
+            uv = uv * 2.0 - 1.0;
+            vec2 offset = abs(uv.yx) * uCurvature;
+            uv = uv + uv * offset * offset;
+            uv = uv * 0.5 + 0.5;
+            return uv;
+          }
+
+          // Sample with subtle horizontal RGB gun convergence / chromatic aberration
+          vec3 sampleChroma(vec2 uv, float spread) {
+            float r = texture2D(tDiffuse, uv + vec2(spread, 0.0)).r;
+            float g = texture2D(tDiffuse, uv).g;
+            float b = texture2D(tDiffuse, uv - vec2(spread, 0.0)).b;
+            return vec3(r, g, b);
+          }
+
+          void main() {
+            vec2 uv = curveUV(vUv);
+
+            // Outside curved CRT glass border -> pure black bezel
+            if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+              gl_FragColor = vec4(0.01, 0.012, 0.018, 1.0);
+              return;
+            }
+
+            // Base image with slight edge chromatic aberration
+            float edgeDist = length(uv - 0.5);
+            float spread = uChromaOffset * (0.45 + edgeDist * 1.6);
+            vec3 col = sampleChroma(uv, spread);
+
+            // Multi-tap phosphor halation / bloom (creates the glowing HBO-style aura)
+            vec2 texel = 1.0 / uResolution;
+            vec3 bloom = vec3(0.0);
+            float totalWeight = 0.0;
+            for (int x = -3; x <= 3; x++) {
+              for (int y = -3; y <= 3; y++) {
+                float dist2 = float(x * x + y * y);
+                float weight = exp(-dist2 * 0.14);
+                vec2 sampleUv = clamp(uv + vec2(float(x), float(y)) * texel * 3.8, 0.001, 0.999);
+                vec3 s = texture2D(tDiffuse, sampleUv).rgb;
+                // Extract bright phosphor emission
+                float lum = dot(s, vec3(0.299, 0.587, 0.114));
+                vec3 bright = max(s - 0.14, 0.0) * (0.75 + lum * 1.05);
+                bloom += bright * weight;
+                totalWeight += weight;
+              }
+            }
+            bloom /= totalWeight;
+            col += bloom * uBloomStrength;
+
+            // Horizontal raster scanlines (calibrated to ~180-220 TV lines for visible retro grid)
+            float lineCount = 210.0;
+            float scanPhase = uv.y * lineCount * 3.14159265;
+            float scanline = 1.0 - uScanlineIntensity * (0.5 - 0.5 * cos(scanPhase * 2.0));
+            // Bright phosphors swell into dark scanline gaps (beam bloom)
+            float lumNow = clamp(dot(col, vec3(0.333)), 0.0, 1.0);
+            scanline = mix(scanline, 1.0, lumNow * 0.48);
+            col *= scanline;
+
+            // Vertical RGB Aperture Grille / Trinitron phosphor triad mask
+            float triadCount = 240.0;
+            float subPixel = fract(uv.x * triadCount) * 3.0;
+            vec3 mask = vec3(
+              smoothstep(0.0, 0.45, 1.0 - abs(subPixel - 0.5)),
+              smoothstep(0.0, 0.45, 1.0 - abs(subPixel - 1.5)),
+              smoothstep(0.0, 0.45, 1.0 - abs(subPixel - 2.5))
+            );
+            // Boost mask brightness so overall luminance stays punchy
+            vec3 grille = mix(vec3(1.0), mask * 1.62 + 0.24, uApertureIntensity);
+            col *= grille;
+
+            // Subtle analog horizontal sync shimmer & RF noise
+            float microJitter = sin(uv.y * 90.0 + uTime * 28.0) * 0.008;
+            col += microJitter * lumNow;
+
+            // Phosphor contrast curve & gentle corner vignette
+            col = pow(max(col, 0.0), vec3(0.92));
+            float vig = 1.0 - smoothstep(0.56, 0.96, edgeDist * 1.24);
+            col *= mix(0.52, 1.12, vig);
+
+            // Soft glass corner edge anti-aliasing
+            vec2 borderSmooth = smoothstep(0.0, 0.015, uv) * smoothstep(0.0, 0.015, 1.0 - uv);
+            col *= borderSmooth.x * borderSmooth.y;
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      const postScene = new THREE.Scene();
+      const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), crtMaterial));
+
+      // =========================================================================
+      // CORE 3D SCENE & GAMEPLAY LOGIC
+      // =========================================================================
+      const root = new THREE.Group();
+      scene.add(root);
+
+      const LAYER_BG = 0;
+      const LAYER_GIZMO = 1;
+
+      const fullGrooveMat = new THREE.MeshBasicMaterial({
+        color: '#044741',
+        side: THREE.BackSide,
+        transparent: true,
+        opacity: 0,
+        depthTest: false,
+        depthWrite: false
+      });
+      const grooveBoxGeo = new THREE.BoxGeometry(3.0, 91.5, 3.0);
+      const fullGrooveCol = new THREE.Mesh(grooveBoxGeo, fullGrooveMat);
+      fullGrooveCol.position.set(0, -44.25, 0);
+      fullGrooveCol.renderOrder = 1;
+      fullGrooveCol.layers.set(LAYER_BG);
+      root.add(fullGrooveCol);
+
+      const pillarPuffMat = new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        side: THREE.BackSide,
+        transparent: true,
+        opacity: 0,
+        depthTest: false,
+        depthWrite: false
+      });
+      const pillarPuffMesh = new THREE.Mesh(grooveBoxGeo, pillarPuffMat);
+      pillarPuffMesh.position.set(0, -44.25, 0);
+      pillarPuffMesh.renderOrder = 2;
+      pillarPuffMesh.layers.set(LAYER_BG);
+      pillarPuffMesh.visible = false;
+      root.add(pillarPuffMesh);
+
+      const cutterGroup = new THREE.Group();
+      const cutterFillMat = new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const cutterPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), cutterFillMat);
+      cutterPlane.rotation.x = Math.PI / 2;
+      cutterPlane.layers.set(LAYER_GIZMO);
+      cutterGroup.add(cutterPlane);
+
+      const cutterRingGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(3.75, 3.75));
+      const cutterRingMat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 });
+      const cutterRing = new THREE.LineSegments(cutterRingGeo, cutterRingMat);
+      cutterRing.rotation.x = Math.PI / 2;
+      cutterRing.layers.set(LAYER_GIZMO);
+      cutterGroup.add(cutterRing);
+      cutterGroup.visible = false;
+      root.add(cutterGroup);
+
+      const shockwaveGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(3.04, 3.04));
+      const shockwaves = [];
+      function spawnPerfectShockwave(yPos, isDoubleRing) {
+        const configs = isDoubleRing
+          ? [{ delay: 0, maxScale: 1.52, duration: 0.68 }, { delay: 0.09, maxScale: 1.84, duration: 0.78 }]
+          : [{ delay: 0, maxScale: 1.46, duration: 0.65 }];
+
+        configs.forEach((cfg) => {
+          const mat = new THREE.LineBasicMaterial({
+            color: '#ffffff',
+            transparent: true,
+            opacity: 0.95
+          });
+          const ring = new THREE.LineSegments(shockwaveGeo, mat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(0, yPos, 0);
+          ring.layers.set(LAYER_GIZMO);
+          ring.visible = cfg.delay === 0;
+          root.add(ring);
+          shockwaves.push({
+            mesh: ring,
+            mat,
+            age: -cfg.delay,
+            duration: cfg.duration,
+            maxScale: cfg.maxScale
+          });
+        });
+      }
+
+      const sculpture = new THREE.Group();
+      root.add(sculpture);
+
+      const debrisGroup = new THREE.Group();
+      root.add(debrisGroup);
+
+      const retractCubeGeom = new THREE.BoxGeometry(0.996, 0.996, 0.996);
+      const retractingCubes = [];
+      for (let y = -1; y <= 1; y++) {
+        for (let z = -1; z <= 1; z++) {
+          for (let x = -1; x <= 1; x++) {
+            const part = classifyIluvuPart(x, y, z);
+            const baseColors = palettes[part].map((hex) => new THREE.Color(hex));
+            const mats = baseColors.map((col) => new THREE.MeshBasicMaterial({ color: col }));
+            const m = new THREE.Mesh(retractCubeGeom, mats);
+            m.layers.set(LAYER_GIZMO);
+            m.visible = false;
+            sculpture.add(m);
+            retractingCubes.push({ mesh: m, x, y, z, part, mats, baseColors });
+          }
+        }
+      }
+
+      const unitChunkGeom = new THREE.BoxGeometry(0.996, 1.0, 0.996);
+      const clusters = [];
+      const debris = [];
+      const WRAP_SPAN = 15.8;
+      const OFF_SCREEN_SPAWN_Y = -9.6;
+      const TILE_OFFSETS = [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((k) => k * WRAP_SPAN);
+
+      ['redHeart', 'greenU', 'blueI'].forEach((part) => {
+        const facePalette = palettes[part];
+        const mats = facePalette.map((hex) => new THREE.MeshBasicMaterial({ color: hex }));
+        const clusterGeom = buildUnifiedClusterGeometry(part);
+        const mesh = new THREE.Mesh(clusterGeom, mats);
+        mesh.layers.set(LAYER_GIZMO);
+        sculpture.add(mesh);
+
+        const trainMeshes = TILE_OFFSETS.map((dOff) => {
+          if (dOff === 0) return mesh;
+          const clone = new THREE.Mesh(clusterGeom, mats);
+          clone.layers.set(LAYER_GIZMO);
+          clone.visible = false;
+          sculpture.add(clone);
+          return clone;
+        });
+
+        clusters.push({
+          mesh,
+          trainMeshes,
+          part,
+          mats,
+          baseColors: facePalette.map((hex) => new THREE.Color(hex))
+        });
+      });
+
+      const BASE_RISER_SPEED = 3.65;
+
+      const gState = {
+        isPaused: false,
+        streak: 0,
+        rounds: 0,
+        coreMinY: -1.5,
+        coreMaxY: 1.5,
+        activePart: 'blueI',
+        retractPart: null,
+        retractScale: 0,
+        riserOffsetY: 0,
+        riserSpeed: BASE_RISER_SPEED,
+        iluvuTimer: 2.9,
+        introHoldTimer: 0,
+        introPulsed: false,
+        hasCompletedFirstPass: true,
+        flashTimer: 0,
+        pillarPuffTimer: 0,
+        cutterTimer: 0,
+        isRisingLogoReset: false,
+        lastTime: performance.now()
+      };
+
+      let streakTimeout = null;
+      function showStreakLabel(text, accentColor = '#ffffff') {
+        if (!streakPillEl) return;
+        streakPillEl.textContent = text;
+        streakPillEl.style.color = accentColor;
+        streakPillEl.style.opacity = '1';
+        streakPillEl.style.transform = 'translateY(0)';
+        clearTimeout(streakTimeout);
+        streakTimeout = setTimeout(() => {
+          streakPillEl.style.opacity = '0';
+          streakPillEl.style.transform = 'translateY(4px)';
+        }, 900);
+      }
+
+      function clearStreakLabel() {
+        clearTimeout(streakTimeout);
+        if (!streakPillEl) return;
+        streakPillEl.style.opacity = '0';
+        streakPillEl.style.transform = 'translateY(4px)';
+      }
+
+      function triggerPerfectPop(streakCount, recoveredCore) {
+        if (stackCountEl) {
+          stackCountEl.classList.remove('animate-counter-pop');
+          void stackCountEl.offsetWidth;
+          stackCountEl.classList.add('animate-counter-pop');
+        }
+        if (counterHaloEl) {
+          counterHaloEl.classList.remove('animate-halo-expand');
+          void counterHaloEl.offsetWidth;
+          counterHaloEl.classList.add('animate-halo-expand');
+        }
+        if (recoveredCore) {
+          showStreakLabel(streakCount > 1 ? `${streakCount}x PERFECT · +CORE` : 'PERFECT · +CORE', '#86efac');
+        } else {
+          showStreakLabel(streakCount > 1 ? `${streakCount}x PERFECT` : 'PERFECT', '#ffffff');
+        }
+      }
+
+      function updateCounterDisplay() {
+        if (!stackCountEl) return;
+        stackCountEl.textContent = String(gState.rounds);
+      }
+      updateCounterDisplay();
+
+      function nextRound() {
+        const parts = ['redHeart', 'greenU', 'blueI'];
+        gState.activePart = parts[Math.floor(Math.random() * parts.length)];
+        gState.retractPart = gState.activePart;
+        gState.retractScale = 1.0;
+        gState.riserOffsetY = OFF_SCREEN_SPAWN_Y;
+        gState.riserSpeed = Math.min(5.8, BASE_RISER_SPEED + gState.rounds * 0.11);
+        gState.hasCompletedFirstPass = false;
+        gState.isRisingLogoReset = false;
+      }
+
+      function spawnDebris(part, trimMinY, trimMaxY) {
+        const hTrim = trimMaxY - trimMinY;
+        if (hTrim <= 0.01) return;
+        const cl = clusters.find((c) => c.part === part);
+        if (!cl) return;
+        const numRows = Math.max(1, Math.min(3, Math.round(hTrim)));
+        const sliceH = hTrim / numRows;
+
+        for (let r = 0; r < numRows; r++) {
+          const rowMinY = trimMinY + r * sliceH;
+          const rowCenterY = rowMinY + sliceH * 0.5;
+          const tierBias = (r - (numRows - 1) * 0.5) * 0.25;
+          for (let z = -1; z <= 1; z++) {
+            for (let x = -1; x <= 1; x++) {
+              if (classifyIluvuPart(x, 0, z) !== part) continue;
+              const chunk = new THREE.Mesh(
+                unitChunkGeom,
+                cl.baseColors.map((c) => new THREE.MeshBasicMaterial({ color: c }))
+              );
+              chunk.scale.set(1, sliceH, 1);
+              chunk.position.set(x, rowCenterY, z);
+              chunk.renderOrder = 3;
+              chunk.layers.set(LAYER_BG);
+              debrisGroup.add(chunk);
+
+              const dx = x === 0 ? (Math.random() - 0.5) * 0.85 : x;
+              const dz = z === 0 ? (Math.random() - 0.5) * 0.85 : z;
+              debris.push({
+                mesh: chunk,
+                baseYScale: sliceH,
+                vx: dx * 0.78 + (Math.random() - 0.5) * 0.18,
+                vy: 0.85 + tierBias,
+                vz: dz * 0.78 + (Math.random() - 0.5) * 0.18,
+                rx: (Math.random() - 0.5) * 2.8,
+                rz: (Math.random() - 0.5) * 2.8,
+                age: 0,
+                maxLife: 2.8
+              });
+            }
+          }
+        }
+      }
+
+      function lockAction() {
+        if (gState.isPaused) return;
+        if (gState.iluvuTimer > 0) {
+          gState.iluvuTimer = 0;
+          return;
+        }
+        if (gState.isRisingLogoReset) return;
+
+        const offset = gState.riserOffsetY;
+        const SNAP_TOL = 0.26;
+
+        if (Math.abs(offset) <= SNAP_TOL) {
+          gState.rounds += 1;
+          gState.streak += 1;
+          gState.flashTimer = 1.0;
+          gState.pillarPuffTimer = 1.0;
+          pillarPuffMesh.visible = true;
+
+          let recoveredCore = false;
+          if (gState.coreMaxY - gState.coreMinY < 2.99) {
+            gState.coreMinY = Math.max(-1.5, gState.coreMinY - 0.12);
+            gState.coreMaxY = Math.min(1.5, gState.coreMaxY + 0.12);
+            recoveredCore = true;
+          }
+
+          const ringY = offset >= 0 ? gState.coreMaxY : gState.coreMinY;
+          spawnPerfectShockwave(ringY, gState.streak >= 3);
+          triggerPerfectPop(gState.streak, recoveredCore);
+          nextRound();
+          updateCounterDisplay();
+          return;
+        }
+
+        const pMin = gState.coreMinY + offset;
+        const pMax = gState.coreMaxY + offset;
+        const nMin = Math.max(gState.coreMinY, pMin);
+        const nMax = Math.min(gState.coreMaxY, pMax);
+
+        if (nMax - nMin <= 0.1) {
+          spawnDebris(gState.activePart, pMin, pMax);
+          gState.coreMinY = -1.5;
+          gState.coreMaxY = 1.5;
+          gState.streak = 0;
+          gState.rounds = 0;
+          gState.retractPart = null;
+          gState.retractScale = 0;
+          gState.riserSpeed = BASE_RISER_SPEED;
+          gState.riserOffsetY = OFF_SCREEN_SPAWN_Y;
+          gState.isRisingLogoReset = true;
+          gState.introHoldTimer = 0;
+          gState.introPulsed = false;
+          gState.hasCompletedFirstPass = false;
+          clearStreakLabel();
+          updateCounterDisplay();
+          return;
+        }
+
+        if (offset < 0) {
+          spawnDebris(gState.activePart, pMin, gState.coreMinY);
+          cutterGroup.position.y = gState.coreMinY;
+        } else {
+          spawnDebris(gState.activePart, gState.coreMaxY, pMax);
+          cutterGroup.position.y = gState.coreMaxY;
+        }
+
+        clearStreakLabel();
+        gState.cutterTimer = 1.0;
+        cutterGroup.visible = true;
+        gState.coreMinY = nMin;
+        gState.coreMaxY = nMax;
+        gState.streak = 0;
+        gState.rounds += 1;
+        nextRound();
+        updateCounterDisplay();
+      }
+
+      const camState = {
+        targetTheta: Math.PI / 4,
+        targetPhi: Math.PI - Math.atan(Math.SQRT2),
+        curTheta: Math.PI / 4,
+        curPhi: Math.PI - Math.atan(Math.SQRT2),
+        dragging: false,
+        wasDragged: false,
+        dx: 0,
+        dy: 0,
+        px: 0,
+        py: 0
+      };
+
+      function resetFullGame() {
+        gState.isPaused = false;
+        if (pauseBtn) {
+          pauseBtn.innerHTML = '&#10074;&#10074;';
+          pauseBtn.classList.remove('bg-amber-400', 'text-zinc-950');
+          pauseBtn.classList.add('bg-zinc-800', 'text-zinc-200');
+        }
+        if (pausedBadge) pausedBadge.classList.add('hidden');
+
+        gState.streak = 0;
+        gState.rounds = 0;
+        gState.coreMinY = -1.5;
+        gState.coreMaxY = 1.5;
+        gState.activePart = 'blueI';
+        gState.retractPart = null;
+        gState.retractScale = 0;
+        gState.riserOffsetY = 0;
+        gState.riserSpeed = BASE_RISER_SPEED;
+        gState.iluvuTimer = 2.9;
+        gState.introHoldTimer = 0;
+        gState.introPulsed = false;
+        gState.hasCompletedFirstPass = true;
+        gState.isRisingLogoReset = false;
+        gState.flashTimer = 0;
+        gState.pillarPuffTimer = 0;
+        gState.cutterTimer = 0;
+        cutterGroup.visible = false;
+        pillarPuffMesh.visible = false;
+
+        for (let i = debris.length - 1; i >= 0; i--) {
+          debrisGroup.remove(debris[i].mesh);
+          debris[i].mesh.material.forEach((m) => m.dispose());
+          debris.splice(i, 1);
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          root.remove(shockwaves[i].mesh);
+          shockwaves[i].mat.dispose();
+          shockwaves.splice(i, 1);
+        }
+
+        clearStreakLabel();
+        camState.targetTheta = Math.PI / 4;
+        camState.targetPhi = Math.PI - Math.atan(Math.SQRT2);
+        updateCounterDisplay();
+      }
+
+      if (crtBtn) {
+        crtBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          crtEnabled = !crtEnabled;
+          if (crtEnabled) {
+            mount.classList.add('crt-active');
+            if (crtGlass) crtGlass.classList.remove('hidden');
+            crtBtn.classList.remove('bg-zinc-800', 'text-zinc-400', 'border-zinc-700');
+            crtBtn.classList.add('bg-emerald-500/20', 'text-emerald-300', 'border-emerald-500/50');
+          } else {
+            mount.classList.remove('crt-active');
+            if (crtGlass) crtGlass.classList.add('hidden');
+            crtBtn.classList.remove('bg-emerald-500/20', 'text-emerald-300', 'border-emerald-500/50');
+            crtBtn.classList.add('bg-zinc-800', 'text-zinc-400', 'border-zinc-700');
+          }
+        });
+      }
+
+      if (pauseBtn) {
+        pauseBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          gState.isPaused = !gState.isPaused;
+          if (gState.isPaused) {
+            pauseBtn.innerHTML = '&#9654;';
+            pauseBtn.classList.remove('bg-zinc-800', 'text-zinc-200');
+            pauseBtn.classList.add('bg-amber-400', 'text-zinc-950');
+            if (pausedBadge) pausedBadge.classList.remove('hidden');
+          } else {
+            pauseBtn.innerHTML = '&#10074;&#10074;';
+            pauseBtn.classList.remove('bg-amber-400', 'text-zinc-950');
+            pauseBtn.classList.add('bg-zinc-800', 'text-zinc-200');
+            if (pausedBadge) pausedBadge.classList.add('hidden');
+            gState.lastTime = performance.now();
+          }
+        });
+      }
+
+      if (replayBtn) {
+        replayBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (gState.isPaused && pauseBtn) pauseBtn.click();
+          gState.iluvuTimer = 2.9;
+          gState.riserOffsetY = 0;
+          gState.isRisingLogoReset = false;
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          resetFullGame();
+        });
+      }
+
+      const dom = renderer.domElement;
+      const handlePointerDown = (clientX, clientY) => {
+        const rect = dom.getBoundingClientRect();
+        const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+        const ny = ((clientY - rect.top) / rect.height) * 2 - 1;
+        if (Math.hypot(nx, ny * 0.9) <= 0.42) {
+          camState.dragging = false;
+          lockAction();
+          return;
+        }
+        camState.dragging = true;
+        camState.wasDragged = false;
+        camState.dx = clientX;
+        camState.dy = clientY;
+        camState.px = clientX;
+        camState.py = clientY;
+      };
+
+      dom.addEventListener('mousedown', (e) => handlePointerDown(e.clientX, e.clientY));
+      dom.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      window.addEventListener('mousemove', (e) => {
+        if (!camState.dragging) return;
+        if (Math.hypot(e.clientX - camState.dx, e.clientY - camState.dy) > 5) camState.wasDragged = true;
+        camState.targetTheta -= (e.clientX - camState.px) * 0.012;
+        camState.targetPhi = Math.max(0.55, Math.min(Math.PI - 0.55, camState.targetPhi - (e.clientY - camState.py) * 0.012));
+        camState.px = e.clientX;
+        camState.py = e.clientY;
+      });
+      window.addEventListener('mouseup', () => {
+        if (camState.dragging) {
+          camState.dragging = false;
+          if (!camState.wasDragged) lockAction();
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          lockAction();
+        }
+      });
+
+      const onResize = () => {
+        const nw = mount.clientWidth || 380;
+        const nh = mount.clientHeight || 380;
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(nw, nh);
+        renderTarget.setSize(Math.round(nw * ratio), Math.round(nh * ratio));
+        crtUniforms.uResolution.value.set(nw * ratio, nh * ratio);
+      };
+      window.addEventListener('resize', onResize);
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(onResize).observe(mount);
+
+      const radius = 5.45 / Math.tan(THREE.MathUtils.degToRad(3.2) / 2);
+      const whiteCol = new THREE.Color('#ffffff');
+
+      function renderLoop() {
+        requestAnimationFrame(renderLoop);
+        const now = performance.now();
+        const dt = gState.isPaused ? 0 : Math.min(0.05, (now - gState.lastTime) * 0.001);
+        gState.lastTime = now;
+        crtUniforms.uTime.value = now * 0.001;
+
+        camState.curTheta += (camState.targetTheta - camState.curTheta) * 0.12;
+        camState.curPhi += (camState.targetPhi - camState.curPhi) * 0.12;
+
+        const activeSkyStops = crtEnabled ? crtSkyStops : cleanSkyStops;
+        const activeSkyTex = crtEnabled ? crtSkyTex : cleanSkyTex;
+
+        let iluvuOffsets = null;
+        let introZoomMult = 1.0;
+        const baseGrooveOpacity = crtEnabled ? 0.38 : 0.34;
+        const puffFadeFactor = gState.pillarPuffTimer > 0
+          ? 1.0 - Math.sin(gState.pillarPuffTimer * Math.PI) * 0.72
+          : 1.0;
+
+        if (gState.iluvuTimer > 0) {
+          gState.iluvuTimer = Math.max(0, gState.iluvuTimer - dt);
+          iluvuBanner.style.opacity = '1';
+          const tElapsed = 2.9 - gState.iluvuTimer;
+          const converge = tElapsed < 1.85 ? 0 : Math.min(1, (tElapsed - 1.85) / 1.05);
+          const ease = converge * converge * (3 - 2 * converge);
+          const spreadFactor = 1 - ease;
+          const introScale = 0.68 + 0.32 * ease;
+          introZoomMult = 1.28 - 0.28 * ease;
+
+          if (stackHud) {
+            stackHud.style.opacity = ease <= 0.15 ? '0' : String(Math.min(1, (ease - 0.15) / 0.85));
+          }
+
+          // Start on bright luminous phosphor mint-white in CRT mode and transition into bright teal/emerald
+          const introStartHex = crtEnabled ? '#d8fff6' : '#ffffff';
+          if (ease <= 0.001) {
+            scene.background = crtEnabled
+              ? makeSkyTexture([introStartHex, introStartHex, introStartHex], 'rgba(255,255,255,0)')
+              : whiteSkyTex;
+          } else {
+            const lerpHex = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+            scene.background = makeSkyTexture(
+              [
+                lerpHex(introStartHex, activeSkyStops[0], ease),
+                lerpHex(introStartHex, activeSkyStops[1], ease),
+                lerpHex(introStartHex, activeSkyStops[2], ease)
+              ],
+              `rgba(255, 255, 255, ${(0.48 * ease).toFixed(2)})`
+            );
+          }
+          fullGrooveMat.opacity = baseGrooveOpacity * ease * puffFadeFactor;
+
+          const revealI = Math.max(0, Math.min(1, (tElapsed - 0.1) / 0.45));
+          const revealLove = Math.max(0, Math.min(1, (tElapsed - 0.65) / 0.45));
+          const revealU = Math.max(0, Math.min(1, (tElapsed - 1.2) / 0.45));
+          const textFadeOut = Math.max(0, 1 - ease * 2.4);
+
+          wordI.style.opacity = String(revealI * textFadeOut);
+          wordLove.style.opacity = String(revealLove * textFadeOut);
+          wordU.style.opacity = String(revealU * textFadeOut);
+
+          wordI.style.top = `${35 + 15 * ease}%`;
+          wordLove.style.top = `${51 - 1 * ease}%`;
+          wordU.style.top = `${72 - 22 * ease}%`;
+
+          iluvuOffsets = {
+            blueI:    { pos: new THREE.Vector3(0, spreadFactor * 1.35, 0), scale: introScale, colorMix: revealI },
+            redHeart: { pos: new THREE.Vector3(0, -spreadFactor * 0.35, 0), scale: introScale, colorMix: revealLove },
+            greenU:   { pos: new THREE.Vector3(0, -spreadFactor * 4.25, 0), scale: introScale, colorMix: revealU }
+          };
+
+          if (gState.iluvuTimer <= 0.01) {
+            scene.background = activeSkyTex;
+            fullGrooveMat.opacity = baseGrooveOpacity * puffFadeFactor;
+            iluvuBanner.style.opacity = '0';
+            if (stackHud) stackHud.style.opacity = '1';
+            gState.flashTimer = 0.75;
+            gState.riserOffsetY = 0;
+            gState.introHoldTimer = 0.35;
+          }
+        } else {
+          scene.background = activeSkyTex;
+          fullGrooveMat.opacity = baseGrooveOpacity * puffFadeFactor;
+          iluvuBanner.style.opacity = '0';
+          if (stackHud) stackHud.style.opacity = '1';
+        }
+
+        if (!iluvuOffsets) {
+          if (gState.isRisingLogoReset) {
+            gState.riserOffsetY += gState.riserSpeed * 1.35 * dt;
+            if (gState.riserOffsetY >= 0) {
+              gState.riserOffsetY = 0;
+              gState.isRisingLogoReset = false;
+              gState.introHoldTimer = 0.75;
+              gState.introPulsed = false;
+              gState.hasCompletedFirstPass = true;
+            }
+          } else if (gState.introHoldTimer > 0) {
+            gState.introHoldTimer = Math.max(0, gState.introHoldTimer - dt);
+            gState.riserOffsetY = 0;
+            if (!gState.introPulsed && gState.introHoldTimer <= 0.42) {
+              gState.introPulsed = true;
+              gState.flashTimer = 0.65;
+            }
+          } else {
+            gState.riserOffsetY += gState.riserSpeed * dt;
+            if (gState.riserOffsetY > 0) gState.hasCompletedFirstPass = true;
+            if (gState.riserOffsetY >= WRAP_SPAN * 0.5) gState.riserOffsetY -= WRAP_SPAN;
+          }
+        }
+
+        if (gState.flashTimer > 0) gState.flashTimer = Math.max(0, gState.flashTimer - dt * 2.5);
+
+        if (gState.pillarPuffTimer > 0) {
+          gState.pillarPuffTimer = Math.max(0, gState.pillarPuffTimer - dt * 1.6);
+          const puffProgress = 1 - gState.pillarPuffTimer;
+          const puffScaleXZ = 1.01 + puffProgress * 0.27;
+          pillarPuffMesh.scale.set(puffScaleXZ, 1.0, puffScaleXZ);
+          pillarPuffMat.opacity = Math.pow(gState.pillarPuffTimer, 1.2) * 0.85;
+          if (gState.pillarPuffTimer <= 0.01) {
+            pillarPuffMesh.visible = false;
+          }
+        }
+
+        if (gState.retractScale > 0) {
+          gState.retractScale = Math.max(0, gState.retractScale - dt * 3.4);
+          if (gState.retractScale <= 0.001) gState.retractPart = null;
+        }
+        if (gState.cutterTimer > 0) {
+          gState.cutterTimer = Math.max(0, gState.cutterTimer - dt * 1.6);
+          cutterFillMat.opacity = gState.cutterTimer * 0.38;
+          cutterRingMat.opacity = gState.cutterTimer * 0.95;
+          const expand = 1 + (1 - gState.cutterTimer) * 0.18;
+          cutterRing.scale.set(expand, expand, 1);
+          if (gState.cutterTimer <= 0.01) cutterGroup.visible = false;
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.age += dt;
+          if (sw.age < 0) continue;
+          sw.mesh.visible = true;
+          const t = Math.min(1, sw.age / sw.duration);
+          const easeOut = 1 - Math.pow(1 - t, 3);
+          const scaleXZ = 1.0 + (sw.maxScale - 1.0) * easeOut;
+          sw.mesh.scale.set(scaleXZ, scaleXZ, 1);
+          sw.mat.opacity = Math.pow(1 - t, 1.4) * 0.95;
+          if (t >= 1) {
+            root.remove(sw.mesh);
+            sw.mat.dispose();
+            shockwaves.splice(i, 1);
+          }
+        }
+
+        const coreH = gState.coreMaxY - gState.coreMinY;
+        const coreScaleY = coreH / 3.0;
+        const coreCenterY = (gState.coreMinY + gState.coreMaxY) * 0.5;
+
+        retractingCubes.forEach((rc) => {
+          if (!iluvuOffsets && gState.retractPart === rc.part && gState.retractScale > 0.001) {
+            const vMin = rc.y - 0.5;
+            const vMax = rc.y + 0.5;
+            const cMin = Math.max(vMin, gState.coreMinY);
+            const cMax = Math.min(vMax, gState.coreMaxY);
+            const cH = cMax - cMin;
+            if (cH <= 0.005) {
+              rc.mesh.visible = false;
+            } else {
+              const s = gState.retractScale;
+              const whiteFade = 1.0 - s;
+              rc.mesh.visible = true;
+              rc.mesh.scale.set(s, cH * s, s);
+              rc.mesh.position.set(rc.x, (cMin + cMax) * 0.5, rc.z);
+              rc.mats.forEach((m, fIdx) => {
+                m.color.copy(rc.baseColors[fIdx]).lerp(whiteCol, Math.min(1, whiteFade * 1.35));
+              });
+            }
+          } else {
+            rc.mesh.visible = false;
+          }
+        });
+
+        clusters.forEach((cl) => {
+          if (iluvuOffsets) {
+            const info = iluvuOffsets[cl.part];
+            cl.mesh.visible = true;
+            cl.mesh.scale.setScalar(info.scale);
+            cl.mesh.rotation.set(0, 0, 0);
+            cl.mesh.position.set(info.pos.x, info.pos.y, info.pos.z);
+            cl.mats.forEach((m, fIdx) => {
+              m.color.copy(whiteCol).lerp(cl.baseColors[fIdx], info.colorMix);
+            });
+            for (let tIdx = 0; tIdx < cl.trainMeshes.length; tIdx++) {
+              if (cl.trainMeshes[tIdx] !== cl.mesh) cl.trainMeshes[tIdx].visible = false;
+            }
+            return;
+          }
+
+          if (gState.isRisingLogoReset) {
+            cl.mesh.visible = true;
+            cl.mesh.scale.set(1.0, 1.0, 1.0);
+            cl.mesh.rotation.set(0, 0, 0);
+            cl.mesh.position.set(0, gState.riserOffsetY, 0);
+            for (let tIdx = 0; tIdx < cl.trainMeshes.length; tIdx++) {
+              if (cl.trainMeshes[tIdx] !== cl.mesh) cl.trainMeshes[tIdx].visible = false;
+            }
+            cl.mats.forEach((m, fIdx) => {
+              m.color.copy(cl.baseColors[fIdx]);
+            });
+            return;
+          }
+
+          const isRiser = cl.part === gState.activePart;
+          const yShift = isRiser ? gState.riserOffsetY : 0;
+
+          if (coreH <= 0.005) {
+            cl.trainMeshes.forEach((m) => (m.visible = false));
+          } else if (!isRiser) {
+            cl.mesh.visible = true;
+            cl.mesh.scale.set(1.0, coreScaleY, 1.0);
+            cl.mesh.rotation.set(0, 0, 0);
+            cl.mesh.position.set(0, coreCenterY, 0);
+            for (let tIdx = 0; tIdx < cl.trainMeshes.length; tIdx++) {
+              if (cl.trainMeshes[tIdx] !== cl.mesh) cl.trainMeshes[tIdx].visible = false;
+            }
+          } else {
+            for (let tIdx = 0; tIdx < cl.trainMeshes.length; tIdx++) {
+              const dOff = TILE_OFFSETS[tIdx];
+              const m = cl.trainMeshes[tIdx];
+              if (dOff > 0 && !gState.hasCompletedFirstPass) {
+                m.visible = false;
+                continue;
+              }
+              m.visible = true;
+              m.scale.set(1.0, coreScaleY, 1.0);
+              m.rotation.set(0, 0, 0);
+              m.position.set(0, coreCenterY + yShift + dOff, 0);
+            }
+          }
+
+          cl.mats.forEach((m, fIdx) => {
+            m.color.copy(cl.baseColors[fIdx]);
+            if (gState.flashTimer > 0) m.color.lerp(whiteCol, gState.flashTimer * 0.8);
+          });
+        });
+
+        for (let i = debris.length - 1; i >= 0; i--) {
+          const d = debris[i];
+          d.age += dt;
+          d.vy -= 1.8 * dt;
+          d.mesh.position.x += d.vx * dt;
+          d.mesh.position.y += d.vy * dt;
+          d.mesh.position.z += d.vz * dt;
+          d.mesh.rotation.x += d.rx * dt;
+          d.mesh.rotation.z += d.rz * dt;
+          const ratio = Math.min(1, d.age / d.maxLife);
+          const shrink = ratio > 0.65 ? Math.max(0.001, 1 - (ratio - 0.65) / 0.35) : 1.0;
+          d.mesh.scale.set(shrink, d.baseYScale * shrink, shrink);
+          if (d.age >= d.maxLife) {
+            debrisGroup.remove(d.mesh);
+            d.mesh.material.forEach((m) => m.dispose());
+            debris.splice(i, 1);
+          }
+        }
+
+        const activeRadius = radius * introZoomMult;
+        const lookTargetY = -0.45;
+        camera.position.x = activeRadius * Math.sin(camState.curPhi) * Math.sin(camState.curTheta);
+        camera.position.y = lookTargetY + activeRadius * Math.cos(camState.curPhi);
+        camera.position.z = activeRadius * Math.sin(camState.curPhi) * Math.cos(camState.curTheta);
+        camera.lookAt(0, lookTargetY, 0);
+
+        // Route 3D passes into offscreen renderTarget when CRT shader is active
+        renderer.setRenderTarget(crtEnabled ? renderTarget : null);
+
+        // Pass 1: Sky background, dark shadow pillar, silhouette puff outline, and falling debris
+        const savedBg = scene.background;
+        renderer.clear(true, true, true);
+        camera.layers.set(LAYER_BG);
+        renderer.render(scene, camera);
+
+        // Pass 2: Clear depth only and render active core & rising pieces as an always-on-top 3D gizmo
+        scene.background = null;
+        renderer.clearDepth();
+        camera.layers.set(LAYER_GIZMO);
+        renderer.render(scene, camera);
+        scene.background = savedBg;
+
+        // Pass 3: Apply CRT phosphor grille, scanlines, barrel curvature, and bloom to screen
+        if (crtEnabled) {
+          renderer.setRenderTarget(null);
+          renderer.clear(true, true, true);
+          renderer.render(postScene, postCamera);
+        }
+      }
+
+      onResize();
+      renderLoop();
+    };
+  </script>
+</body>
+</html>
